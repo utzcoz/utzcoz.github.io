@@ -37,7 +37,7 @@ jobs:
           # Full history: _plugins/last_edited.rb reads each post's commit dates.
           fetch-depth: 0
       - name: Setup Ruby
-        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
         with:
           ruby-version: '3.3' # Use the latest patch release in the 3.3 series.
           bundler-cache: true # runs 'bundle install' and caches installed gems automatically
