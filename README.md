@@ -23,13 +23,7 @@ source install-dependencies.sh
 ### Start local instance
 
 ```shell
-source start.sh
-```
-
-### Start local instance including drafts content
-
-```shell
-source start-drafts.sh
+source serve.sh
 ```
 
 ### Update dependencies
