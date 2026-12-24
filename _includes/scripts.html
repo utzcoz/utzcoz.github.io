@@ -242,7 +242,7 @@ document.addEventListener('DOMContentLoaded', function() {
   var printBackups = [];
   window.addEventListener('beforeprint', function() {
     printBackups = [];
-    var containers = document.querySelectorAll('.mermaid');
+    var containers = document.querySelectorAll('div.mermaid');
     for (var i = 0; i < containers.length; i++) {
       var div = containers[i];
       var svg = div.querySelector('svg');
@@ -295,12 +295,38 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Mermaid click-to-zoom with pan & scroll-zoom
   function openMermaidZoom(mermaidEl) {
+    var origSvg = mermaidEl.querySelector('svg');
+    if (!origSvg) return;
+
+    var origRect = origSvg.getBoundingClientRect();
+    var vb = origSvg.viewBox && origSvg.viewBox.baseVal;
+    var origW = 0, origH = 0;
+    if (vb && vb.width > 0 && vb.height > 0) {
+      origW = vb.width;
+      origH = vb.height;
+    } else {
+      if (origSvg.width && origSvg.width.baseVal &&
+          origSvg.width.baseVal.unitType !== SVGLength.SVG_LENGTHTYPE_PERCENTAGE) {
+        origW = origSvg.width.baseVal.value;
+      }
+      if (origSvg.height && origSvg.height.baseVal &&
+          origSvg.height.baseVal.unitType !== SVGLength.SVG_LENGTHTYPE_PERCENTAGE) {
+        origH = origSvg.height.baseVal.value;
+      }
+      origW = origW || origRect.width;
+      origH = origH || origRect.height;
+    }
+
     var overlay = document.createElement('div');
     overlay.className = 'mermaid-zoom-overlay';
 
     var content = document.createElement('div');
     content.className = 'mermaid-zoom-content';
-    content.innerHTML = mermaidEl.innerHTML;
+    var svg = origSvg.cloneNode(true);
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    svg.style.maxWidth = 'none';
+    content.appendChild(svg);
 
     var closeBtn = document.createElement('button');
     closeBtn.className = 'mermaid-zoom-close';
@@ -318,19 +344,6 @@ document.addEventListener('DOMContentLoaded', function() {
     overlay.appendChild(closeBtn);
     overlay.appendChild(hint);
     document.body.appendChild(overlay);
-
-    var svg = content.querySelector('svg');
-    var origW = 0, origH = 0;
-    if (svg) {
-      origW = (svg.width && svg.width.baseVal && svg.width.baseVal.value) || 0;
-      origH = (svg.height && svg.height.baseVal && svg.height.baseVal.value) || 0;
-      if (!origW || !origH) {
-        var r = svg.getBoundingClientRect();
-        origW = origW || r.width;
-        origH = origH || r.height;
-      }
-      svg.style.maxWidth = 'none';
-    }
 
     var scale = 1;
     if (origW && origH) {
@@ -468,7 +481,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   document.addEventListener('click', function(e) {
-    var mermaidEl = e.target.closest('.mermaid');
+    var mermaidEl = e.target.closest('div.mermaid');
     if (mermaidEl && !e.target.closest('.mermaid-zoom-overlay')) {
       openMermaidZoom(mermaidEl);
     }

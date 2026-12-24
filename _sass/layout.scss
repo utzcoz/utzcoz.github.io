@@ -427,6 +427,20 @@
     margin: $spacing-lg 0;
     text-align: center;
   }
+
+  .mermaid:has(+ p > em:only-child) {
+    margin-bottom: $spacing-xs;
+  }
+
+  .mermaid + p:has(> em:only-child) {
+    margin-top: 0;
+    margin-bottom: $spacing-lg;
+    text-align: center;
+    font-family: $font-family-sans;
+    font-size: $font-size-sm;
+    line-height: 1.45;
+    color: var(--color-on-surface-variant);
+  }
 }
 
 // -----------------------------------------------------------------------------
