@@ -641,3 +641,26 @@ Apps Lab runs inside `untrusted_app` with standard Vulkan/`AHardwareBuffer`, a s
 - The role of the second manifest signer (`8101af4e...`) cannot be determined from `lapis` alone.
 - Parts of both APKs are R8-obfuscated (`defpackage/*`), though components, native binaries, protocol headers, scripts, and guest C sources are intact.
 - `catalog-recipes` contains 47 external (`deb`, `debrepo`, `appimage`) recipes; additional Debian-native `apt` and Flatpak UI entries were not enumerated.
+
+## Is Apps Lab secure enough?
+
+It is practical for trusted consumer desktop apps on a personal device, but not strong enough for untrusted code or managed devices (which `bw.java` and `dfu.d()` block).
+
+| Dimension | What holds | Gap |
+| --- | --- | --- |
+| Outer sandbox | Every guest process stays inside one `untrusted_app` UID under Android SELinux and platform seccomp; fake root adds zero host capabilities. | Shared host kernel (`6.18.21`) handles guest syscalls directly; `vendor_boot_a` sets `proc_mem.force_override=ptrace`, and `lapis` opens `/dev/dri/renderD128` (`gpu_device_202604`) to `untrusted_app_all`. |
+| Per-app confinement | `libguestrun_loader.so` kills children that bypass `guestrun`; `LINUXD_APP_SANDBOX=1` (`linuxd-sandbox-init`) applies Landlock (checking ABI >= 6 in `efc.java`). | `ptrace` path rewriting is weaker than kernel namespaces or a hypervisor (for example, user-space TOCTOU races), so confinement leans on SELinux and Landlock. |
+| Permission blast radius | `ia32_emulation=false`, `vsyscall=none`, and `setrlimit nproc 8192 8192` reduce x86 syscall and fork-bomb exposure. | All guest apps share one Android UID. Any app reaching `/run/linuxd-host/*` passes `SO_PEERCRED` (`peer_uid == self_uid`) and shares `MANAGE_EXTERNAL_STORAGE`, `CAMERA`, `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW`, clipboard, and `linuxd-secretd`. |
+| Software supply chain | `build-native.sh` checks `/usr/local/src/linuxd/MANIFEST` with SHA-256 before compiling guest daemons. | Debian APT, third-party `debrepo` sources, GitHub `AppImage`s, and on-device builds all run inside the same shared UID. |
+
+## Why not use AVF and pKVM?
+
+Googlebook OS already ships AVF, `crosvm`, and `pKVM` (`kvm-intel.pkvm=1`) on the same image for `VmTerminalAppGoogle`. Apps Lab skips AVF for five practical trade-offs:
+
+| Factor | Trade-off against AVF / pKVM |
+| --- | --- |
+| Memory and startup | An AVF VM reserves guest RAM and boots a second kernel and init. Running on the host kernel gives fast launch, shared page cache, and native LMKD priority via `LinuxSlot0..31Service` (`oom_score_adj`). |
+| GPU and display | Under pKVM, guest memory is unshared by default, complicating `virtio-gpu` and zero-copy swapchains. On the host kernel, `lapis` opens Intel `/dev/dri/renderD128` directly with 3-slot `AHardwareBuffer` swapchains, and `arm64` passes dma-buf and `sync_file` fds over `SCM_RIGHTS`. |
+| Host integration | VMs add NAT networking (breaking `localhost` OAuth and VPN routing), `virtio-fs` overhead, and complex USB/camera passthrough. Host-kernel guests share Android's network stack, direct folder binds, dup'd `usbfs` fds, and local `AF_UNIX` sockets. |
+| Update cadence | `VmTerminalAppGoogle` is coupled to `com.google.android.virt.apex`, `vmlauncher_app` SELinux policy, and OS/Mainline updates. Apps Lab updates out-of-band from `gstatic.com` via the 421 KiB updater for fast compositor, quirk, Mesa, and recipe fixes. |
+| Product split | `VmTerminalAppGoogle` covers developer workloads needing a real Linux kernel, Docker, or VM isolation; Apps Lab targets consumer GUI apps where speed, RAM efficiency, and window integration matter most. |
